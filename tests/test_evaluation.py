@@ -4,17 +4,64 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 from churn_retention.evaluation import (
     assess_calibration_oof,
+    benchmark_predict_proba,
     choose_calibration_method,
     classification_metrics,
     fit_locked_estimator,
     representative_errors,
     segment_performance,
 )
+
+
+def test_benchmark_predict_proba_reports_local_normalized_candidate_timings() -> None:
+    """Catch missing candidates, unstable output fields, or incorrect per-1,000-row math."""
+    features = pd.DataFrame({"signal": [0.0, 1.0, 2.0, 3.0]})
+    target = pd.Series([0, 1, 0, 1])
+    candidates = {
+        "first": DummyClassifier(strategy="prior").fit(features, target),
+        "second": DummyClassifier(strategy="prior").fit(features, target),
+    }
+    clock_values = iter(
+        [
+            0.000,
+            0.002,
+            0.002,
+            0.006,
+            0.000,
+            0.001,
+            0.001,
+            0.004,
+        ]
+    )
+
+    result = benchmark_predict_proba(
+        candidates,
+        features,
+        benchmark_rows=2,
+        repeats=2,
+        timer=lambda: next(clock_values),
+    )
+
+    assert list(result.columns) == [
+        "model",
+        "local_predict_proba_ms_per_1000_rows",
+        "benchmark_rows",
+        "benchmark_repeats",
+        "benchmark_label",
+    ]
+    assert result["model"].tolist() == ["first", "second"]
+    assert result["local_predict_proba_ms_per_1000_rows"].tolist() == pytest.approx(
+        [1500.0, 1000.0]
+    )
+    assert result["benchmark_rows"].tolist() == [2, 2]
+    assert result["benchmark_repeats"].tolist() == [2, 2]
+    assert result["benchmark_label"].tolist() == ["local benchmark", "local benchmark"]
 
 
 def test_classification_metrics_use_fixed_binary_probability_definitions() -> None:
@@ -257,6 +304,39 @@ def test_segment_performance_rejects_misaligned_frame_index() -> None:
         )
 
 
+def test_segment_performance_materializes_an_empty_fixed_tenure_band() -> None:
+    """Catch an absent tenure band disappearing instead of reporting n=0 and unavailable metrics."""
+    index = pd.Index([10, 20, 30])
+    frame = pd.DataFrame({"tenure": [6, 18, 36]}, index=index)
+    target = pd.Series([0, 1, 0], index=index)
+    probability = pd.Series([0.2, 0.7, 0.4], index=index)
+
+    result = segment_performance(
+        frame,
+        target,
+        probability,
+        group_columns=("tenure_band",),
+    )
+
+    assert result["group_value"].tolist() == ["0-12", "13-24", "25-48", "49-72"]
+    assert result["n"].tolist() == [1, 1, 1, 0]
+    empty_band = result.iloc[-1]
+    assert empty_band["churn_count"] == 0
+    assert empty_band[
+        [
+            "churn_rate",
+            "mean_predicted_risk",
+            "pr_auc",
+            "precision",
+            "recall",
+            "f1",
+            "brier",
+        ]
+    ].isna().all()
+    assert empty_band["false_positives"] == 0
+    assert empty_band["false_negatives"] == 0
+
+
 def test_representative_errors_are_large_non_identifying_examples() -> None:
     """Catch customer IDs, targets, weak errors, or incorrect error labels in case review."""
     index = pd.Index(["A", "B", "C", "D"], name="customerID")
@@ -296,6 +376,35 @@ def test_representative_errors_are_large_non_identifying_examples() -> None:
     assert result["predicted_class"].tolist() == [1, 0]
     assert "customerID" not in result.columns
     assert "Churn" not in result.columns
+
+
+def test_representative_errors_only_emit_approved_explanatory_fields() -> None:
+    """Catch unknown account, contact, or free-text fields leaking into case-review output."""
+    index = pd.Index([1, 2])
+    frame = pd.DataFrame(
+        {
+            "account_id": ["acct-001", "acct-002"],
+            "email": ["first@example.com", "second@example.com"],
+            "internal_notes": ["asked for refund", "late payment"],
+            "Contract": ["Month-to-month", "Two year"],
+            "MonthlyCharges": [90.0, 30.0],
+        },
+        index=index,
+    )
+    target = pd.Series([0, 1], index=index)
+    probability = pd.Series([0.9, 0.1], index=index)
+
+    result = representative_errors(frame, target, probability, count_per_type=1)
+
+    assert list(result.columns) == [
+        "Contract",
+        "MonthlyCharges",
+        "actual_class",
+        "predicted_probability",
+        "predicted_class",
+        "error_type",
+    ]
+    assert not {"account_id", "email", "internal_notes"} & set(result.columns)
 
 
 def test_representative_errors_reject_misaligned_probability_index() -> None:

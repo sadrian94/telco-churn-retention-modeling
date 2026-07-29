@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from statistics import median
+from time import perf_counter
 from typing import Literal
 
 import numpy as np
@@ -45,6 +47,36 @@ _ERROR_COLUMNS = (
     "predicted_probability",
     "predicted_class",
     "error_type",
+)
+_BENCHMARK_COLUMNS = (
+    "model",
+    "local_predict_proba_ms_per_1000_rows",
+    "benchmark_rows",
+    "benchmark_repeats",
+    "benchmark_label",
+)
+_APPROVED_ERROR_EXPLANATORY_COLUMNS = frozenset(
+    {
+        "gender",
+        "SeniorCitizen",
+        "Partner",
+        "Dependents",
+        "tenure",
+        "PhoneService",
+        "MultipleLines",
+        "InternetService",
+        "OnlineSecurity",
+        "OnlineBackup",
+        "DeviceProtection",
+        "TechSupport",
+        "StreamingTV",
+        "StreamingMovies",
+        "Contract",
+        "PaperlessBilling",
+        "PaymentMethod",
+        "MonthlyCharges",
+        "TotalCharges",
+    }
 )
 
 
@@ -259,6 +291,53 @@ def fit_locked_estimator(
     return locked_estimator.fit(X, y)
 
 
+def benchmark_predict_proba(
+    fitted_candidates: Mapping[str, BaseEstimator],
+    X: pd.DataFrame,
+    *,
+    benchmark_rows: int = 1_000,
+    repeats: int = 5,
+    timer: Callable[[], float] = perf_counter,
+) -> pd.DataFrame:
+    """Report local fixed-batch inference timing without affecting model selection."""
+    if benchmark_rows < 1:
+        raise ValueError("benchmark_rows must be at least 1.")
+    if repeats < 1:
+        raise ValueError("repeats must be at least 1.")
+    if len(X) < benchmark_rows:
+        raise ValueError("X must contain at least benchmark_rows rows.")
+
+    benchmark_frame = X.iloc[:benchmark_rows]
+    rows: list[dict[str, object]] = []
+    for name, estimator in fitted_candidates.items():
+        estimator.predict_proba(benchmark_frame)
+        durations: list[float] = []
+        for _ in range(repeats):
+            started = timer()
+            probability = estimator.predict_proba(benchmark_frame)
+            elapsed = timer() - started
+            if elapsed < 0:
+                raise ValueError("timer must be monotonic.")
+            if len(probability) != benchmark_rows:
+                raise ValueError("predict_proba must return one row per benchmark input row.")
+            durations.append(elapsed)
+
+        milliseconds_per_1_000_rows = median(durations) * 1_000 * (
+            1_000 / benchmark_rows
+        )
+        rows.append(
+            {
+                "model": name,
+                "local_predict_proba_ms_per_1000_rows": milliseconds_per_1_000_rows,
+                "benchmark_rows": benchmark_rows,
+                "benchmark_repeats": repeats,
+                "benchmark_label": "local benchmark",
+            }
+        )
+
+    return pd.DataFrame(rows, columns=_BENCHMARK_COLUMNS)
+
+
 def _frame_with_tenure_band(
     frame: pd.DataFrame,
     group_columns: Sequence[str],
@@ -297,7 +376,12 @@ def segment_performance(
     rows: list[dict[str, object]] = []
 
     for column in group_columns:
-        grouped = working.groupby(column, sort=False, observed=True, dropna=False)
+        grouped = working.groupby(
+            column,
+            sort=False,
+            observed=column != "tenure_band",
+            dropna=False,
+        )
         for group_value, group_frame in grouped:
             group_target = y_true.loc[group_frame.index]
             group_probability = probability.loc[group_frame.index]
@@ -341,7 +425,7 @@ def representative_errors(
         raise ValueError("count_per_type must be non-negative.")
 
     explanatory_columns = [
-        column for column in frame.columns if column.casefold() not in {"customerid", "churn"}
+        column for column in frame.columns if column in _APPROVED_ERROR_EXPLANATORY_COLUMNS
     ]
     review = frame.loc[:, explanatory_columns].copy()
     review["actual_class"] = y_true
