@@ -49,6 +49,15 @@ class SearchOutcome:
     best_estimators: dict[str, BaseEstimator]
 
 
+@dataclass(frozen=True)
+class _LogisticSearchPolicy:
+    """Version-specific logistic arguments that can be inspected without construction."""
+
+    estimator_arguments: Mapping[str, object]
+    parameter_distributions: Mapping[str, Sequence[object]]
+    n_iter: int
+
+
 def make_cv(*, n_splits: int = 5, random_state: int = 42) -> StratifiedKFold:
     """Return the shuffled stratified fold policy shared by all candidates."""
     return StratifiedKFold(
@@ -58,14 +67,23 @@ def make_cv(*, n_splits: int = 5, random_state: int = 42) -> StratifiedKFold:
     )
 
 
+def _supports_legacy_logistic_penalty_argument() -> bool:
+    """Return whether LogisticRegression still accepts the legacy penalty argument."""
+    return "penalty" in signature(LogisticRegression).parameters
+
+
 def _uses_modern_logistic_penalty_api() -> bool:
     """Return whether l1_ratio alone controls LogisticRegression regularization."""
     penalty_parameter = signature(LogisticRegression).parameters.get("penalty")
     return penalty_parameter is None or penalty_parameter.default == "deprecated"
 
 
-def _make_logistic_search_spec(*, random_state: int, modern_api: bool) -> SearchSpec:
-    """Build an L1/L2 logistic search compatible with the detected sklearn API."""
+def _make_logistic_search_policy(
+    *,
+    random_state: int,
+    modern_api: bool,
+) -> _LogisticSearchPolicy:
+    """Describe a version-compatible L1/L2 search without constructing an estimator."""
     estimator_arguments: dict[str, object] = {
         "max_iter": 2_000,
         "random_state": random_state,
@@ -78,9 +96,8 @@ def _make_logistic_search_spec(*, random_state: int, modern_api: bool) -> Search
         solvers = ("saga",)
         n_iter = 16
 
-    return SearchSpec(
-        name="logistic_regression",
-        estimator=LogisticRegression(**estimator_arguments),
+    return _LogisticSearchPolicy(
+        estimator_arguments=estimator_arguments,
         parameter_distributions={
             "model__class_weight": (None, "balanced"),
             "model__C": (0.01, 0.1, 1.0, 10.0),
@@ -88,6 +105,20 @@ def _make_logistic_search_spec(*, random_state: int, modern_api: bool) -> Search
             "model__solver": solvers,
         },
         n_iter=n_iter,
+    )
+
+
+def _make_logistic_search_spec(*, random_state: int, modern_api: bool) -> SearchSpec:
+    """Build an L1/L2 logistic search compatible with the detected sklearn API."""
+    policy = _make_logistic_search_policy(
+        random_state=random_state,
+        modern_api=modern_api,
+    )
+    return SearchSpec(
+        name="logistic_regression",
+        estimator=LogisticRegression(**policy.estimator_arguments),
+        parameter_distributions=policy.parameter_distributions,
+        n_iter=policy.n_iter,
         scale_numeric=True,
         complexity_rank=1,
     )

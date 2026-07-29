@@ -96,26 +96,54 @@ def test_logistic_search_uses_forward_compatible_l1_l2_representation() -> None:
 
 def test_legacy_logistic_policy_uses_elasticnet_saga_for_l1_l2() -> None:
     """Catch l1_ratio being silently ignored by sklearn 1.5-1.7's L2 default."""
-    spec = modeling._make_logistic_search_spec(random_state=42, modern_api=False)
+    policy = modeling._make_logistic_search_policy(random_state=42, modern_api=False)
 
-    assert spec.estimator.penalty == "elasticnet"
-    assert spec.estimator.solver == "saga"
-    assert "model__penalty" not in spec.parameter_distributions
-    assert spec.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
-    assert spec.parameter_distributions["model__solver"] == ("saga",)
-    assert spec.n_iter <= 30
+    assert policy.estimator_arguments["penalty"] == "elasticnet"
+    assert policy.estimator_arguments["solver"] == "saga"
+    assert "model__penalty" not in policy.parameter_distributions
+    assert policy.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
+    assert policy.parameter_distributions["model__solver"] == ("saga",)
+    assert policy.n_iter <= 30
+
+
+def test_legacy_policy_is_inspectable_when_runtime_removed_penalty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Catch policy tests constructing a removed legacy estimator argument."""
+
+    class ModernOnlyLogisticRegression:
+        def __init__(
+            self,
+            *,
+            max_iter: int = 100,
+            random_state: int | None = None,
+            solver: str = "lbfgs",
+            C: float = 1.0,
+            l1_ratio: float = 0.0,
+        ) -> None:
+            pass
+
+    monkeypatch.setattr(modeling, "LogisticRegression", ModernOnlyLogisticRegression)
+
+    assert modeling._supports_legacy_logistic_penalty_argument() is False
+    assert modeling._uses_modern_logistic_penalty_api() is True
+    policy = modeling._make_logistic_search_policy(random_state=42, modern_api=False)
+    assert policy.estimator_arguments["penalty"] == "elasticnet"
+    assert policy.estimator_arguments["solver"] == "saga"
 
 
 def test_modern_logistic_policy_omits_obsolete_penalty_argument() -> None:
     """Catch the legacy compatibility argument leaking into sklearn 1.8+ searches."""
-    spec = modeling._make_logistic_search_spec(random_state=42, modern_api=True)
+    policy = modeling._make_logistic_search_policy(random_state=42, modern_api=True)
 
-    assert "model__penalty" not in spec.parameter_distributions
-    assert spec.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
-    assert spec.parameter_distributions["model__solver"] == ("liblinear", "saga")
-    assert spec.n_iter <= 30
+    assert "penalty" not in policy.estimator_arguments
+    assert "model__penalty" not in policy.parameter_distributions
+    assert policy.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
+    assert policy.parameter_distributions["model__solver"] == ("liblinear", "saga")
+    assert policy.n_iter <= 30
 
     if modeling._uses_modern_logistic_penalty_api():
+        spec = modeling._make_logistic_search_spec(random_state=42, modern_api=True)
         with warnings.catch_warnings():
             warnings.simplefilter("error", FutureWarning)
             estimator = clone(spec.estimator).set_params(
@@ -128,6 +156,11 @@ def test_modern_logistic_policy_omits_obsolete_penalty_argument() -> None:
 
 def test_legacy_logistic_policy_fits_distinct_valid_l1_and_l2_models() -> None:
     """Catch a legacy branch where both l1_ratio values still produce only L2 fits."""
+    if not modeling._supports_legacy_logistic_penalty_argument():
+        pytest.skip(
+            "Installed LogisticRegression no longer accepts the legacy penalty argument."
+        )
+
     features = np.array(
         [
             [-3.0, 0.0],
