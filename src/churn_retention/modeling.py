@@ -74,7 +74,7 @@ def make_candidate_specs(*, random_state: int = 42) -> dict[str, SearchSpec]:
             parameter_distributions={
                 "model__class_weight": (None, "balanced"),
                 "model__C": (0.01, 0.1, 1.0, 10.0),
-                "model__penalty": ("l1", "l2"),
+                "model__l1_ratio": (0.0, 1.0),
                 "model__solver": ("liblinear", "saga"),
             },
             n_iter=24,

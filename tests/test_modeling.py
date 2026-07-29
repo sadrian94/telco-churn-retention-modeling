@@ -68,7 +68,7 @@ def test_candidate_search_spaces_are_bounded_and_xgboost_weights_are_fixed() -> 
     assert set(specs["logistic_regression"].parameter_distributions) >= {
         "model__class_weight",
         "model__C",
-        "model__penalty",
+        "model__l1_ratio",
         "model__solver",
     }
     assert set(specs["random_forest"].parameter_distributions) >= {
@@ -78,6 +78,16 @@ def test_candidate_search_spaces_are_bounded_and_xgboost_weights_are_fixed() -> 
         "model__min_samples_leaf",
         "model__max_features",
     }
+
+
+def test_logistic_search_uses_forward_compatible_l1_l2_representation() -> None:
+    """Catch reintroduction of sklearn's removed penalty search parameter."""
+    parameters = make_candidate_specs()["logistic_regression"].parameter_distributions
+
+    assert "model__penalty" not in parameters
+    assert parameters["model__l1_ratio"] == (0.0, 1.0)
+    assert parameters["model__solver"] == ("liblinear", "saga")
+    assert {"model__class_weight", "model__C"} <= set(parameters)
 
 
 def test_select_champion_prefers_simpler_model_within_one_standard_error() -> None:
