@@ -1,1 +1,17 @@
 .worktrees/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.env
+*.pkl
+*.pickle
+*.joblib
+*.zip
+*.egg-info/
+data/*.csv
+data/*.parquet
