@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from decimal import ROUND_CEILING, Decimal
 from itertools import product
-from math import ceil, isfinite
+from math import isfinite
 from typing import Final
 
 import numpy as np
@@ -115,7 +116,11 @@ def evaluate_outreach_policies(
 
     for capacity in normalized_capacities:
         selected = np.zeros(len(target), dtype=bool)
-        contacted = ceil(len(target) * capacity)
+        contacted = int(
+            (Decimal(len(target)) * Decimal(str(capacity))).to_integral_value(
+                rounding=ROUND_CEILING
+            )
+        )
         selected[ranked_positions[:contacted]] = True
         rows.append(
             _policy_row(

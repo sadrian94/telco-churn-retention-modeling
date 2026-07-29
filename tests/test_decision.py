@@ -53,6 +53,17 @@ def test_ranked_capacity_uses_ceiling_for_fractional_customer_count() -> None:
     assert result.loc[result["policy"] == "top_10_percent", "contacted"].item() == 1
 
 
+def test_exact_seven_percent_of_one_hundred_contacts_seven_rows() -> None:
+    """Catch binary-float residue causing ceil to contact an unintended eighth row."""
+    target = pd.Series([0] * 100)
+    probability = pd.Series(range(100), dtype=float) / 100
+
+    result = evaluate_outreach_policies(target, probability, capacities=(0.07,))
+
+    row = result.loc[result["policy"] == "top_7_percent"].iloc[0]
+    assert row["contacted"] == 7
+
+
 def test_default_policies_report_three_capacities_and_inclusive_threshold(
     ten_customer_policy_results: pd.DataFrame,
 ) -> None:

@@ -4,6 +4,7 @@ from dataclasses import FrozenInstanceError, replace
 from inspect import signature
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 from sklearn.dummy import DummyClassifier
@@ -288,6 +289,49 @@ def test_holdout_stage_rejects_changed_development_fit_settings(
         )
 
 
+def test_holdout_case_review_uses_locked_nondefault_threshold(
+    workflow_inputs: tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Catch workflow case-review labels diverging from the locked threshold policy."""
+    _install_lightweight_development_dependencies(monkeypatch)
+    X_development, y_development, X_holdout, y_holdout, source_holdout = workflow_inputs
+    config = AnalysisConfig(n_splits=2, threshold=0.75)
+    locked = develop_model(X_development, y_development, config=config)
+
+    class FixedProbabilityEstimator:
+        def predict_proba(self, features: pd.DataFrame) -> np.ndarray:
+            positive = np.full(len(features), 0.60)
+            return np.column_stack([1.0 - positive, positive])
+
+    monkeypatch.setattr(
+        workflow,
+        "fit_locked_estimator",
+        lambda *args, **kwargs: FixedProbabilityEstimator(),
+    )
+    monkeypatch.setattr(
+        workflow,
+        "_holdout_permutation_importance",
+        lambda *args, **kwargs: pd.DataFrame(
+            columns=["feature", "importance_mean", "importance_std"]
+        ),
+    )
+
+    result = evaluate_locked_holdout(
+        locked,
+        X_development,
+        y_development,
+        X_holdout,
+        y_holdout,
+        source_holdout=source_holdout,
+        config=config,
+    )
+
+    assert set(result.representative_errors["error_type"]) == {"false_negative"}
+    assert result.representative_errors["predicted_class"].eq(0).all()
+    assert result.representative_errors["actual_class"].eq(1).all()
+
+
 def test_seed_42_reproduces_every_result_table(
     workflow_inputs: tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.DataFrame],
     monkeypatch: pytest.MonkeyPatch,
@@ -344,6 +388,29 @@ def test_artifact_writers_reject_identifier_bearing_frames(
             development_target=y_development,
             figures_dir=tmp_path,
         )
+
+
+def test_metric_writer_rejects_identifiers_nested_in_holdout_metrics_json(
+    workflow_inputs: tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Catch identifier-like JSON keys or string values bypassing DataFrame privacy checks."""
+    _install_lightweight_development_dependencies(monkeypatch)
+    _, result = _run_lightweight_workflow(workflow_inputs)
+    unsafe_mappings = (
+        {"diagnostics": {"customerID": "redacted"}},
+        {"diagnostics": {"source_field": ["rowID"]}},
+    )
+
+    for position, unsafe_metrics in enumerate(unsafe_mappings):
+        destination = tmp_path / str(position)
+        with pytest.raises(ValueError, match="row-level identifier"):
+            write_metric_artifacts(
+                replace(result, holdout_metrics=unsafe_metrics),
+                destination,
+            )
+        assert not destination.exists()
 
 
 def test_figure_writer_emits_exactly_six_stable_pngs(

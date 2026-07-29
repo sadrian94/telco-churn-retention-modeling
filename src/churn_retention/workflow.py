@@ -317,6 +317,7 @@ def evaluate_locked_holdout(
         source_holdout,
         y_holdout,
         holdout_probability,
+        threshold=locked_threshold,
     )
     importance = _holdout_permutation_importance(
         fitted_estimator,

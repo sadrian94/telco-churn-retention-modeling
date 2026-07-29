@@ -59,6 +59,21 @@ def _assert_no_row_level_identifiers(frame: pd.DataFrame, *, label: str) -> None
         )
 
 
+def _assert_no_json_identifiers(value: object, *, path: str = "holdout_metrics") -> None:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if _normalized_name(key) in _IDENTIFIER_NAMES:
+                raise ValueError(f"{path} contains a row-level identifier key: {key}")
+            _assert_no_json_identifiers(item, path=f"{path}.{key}")
+        return
+    if isinstance(value, (list, tuple, np.ndarray, pd.Series)):
+        for position, item in enumerate(value):
+            _assert_no_json_identifiers(item, path=f"{path}[{position}]")
+        return
+    if isinstance(value, str) and _normalized_name(value) in _IDENTIFIER_NAMES:
+        raise ValueError(f"{path} contains a row-level identifier value: {value}")
+
+
 def _result_frames(result: FinalAnalysisResult) -> tuple[tuple[str, pd.DataFrame], ...]:
     return (
         ("model comparison", result.locked.model_comparison),
@@ -89,6 +104,7 @@ def write_metric_artifacts(
     """Write exactly the four approved aggregate metric artifacts."""
     for label, frame in _result_frames(result):
         _assert_no_row_level_identifiers(frame, label=label)
+    _assert_no_json_identifiers(result.holdout_metrics)
 
     destination = Path(metrics_dir)
     destination.mkdir(parents=True, exist_ok=True)

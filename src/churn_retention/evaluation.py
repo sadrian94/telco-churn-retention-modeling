@@ -417,10 +417,12 @@ def representative_errors(
     probability: pd.Series,
     *,
     count_per_type: int = 5,
+    threshold: float = 0.50,
 ) -> pd.DataFrame:
     """Return the largest false-positive and false-negative cases without identifiers."""
     _validate_frame_alignment(frame, y_true)
     _validate_series_alignment(y_true, probability)
+    _validate_threshold(threshold)
     if count_per_type < 0:
         raise ValueError("count_per_type must be non-negative.")
 
@@ -430,7 +432,7 @@ def representative_errors(
     review = frame.loc[:, explanatory_columns].copy()
     review["actual_class"] = y_true
     review["predicted_probability"] = probability
-    review["predicted_class"] = (probability >= 0.50).astype(int)
+    review["predicted_class"] = (probability >= threshold).astype(int)
     review["error_type"] = pd.Series(pd.NA, index=review.index, dtype="string")
     review.loc[
         (review["actual_class"] == 0) & (review["predicted_class"] == 1),

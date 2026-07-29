@@ -407,6 +407,25 @@ def test_representative_errors_only_emit_approved_explanatory_fields() -> None:
     assert not {"account_id", "email", "internal_notes"} & set(result.columns)
 
 
+def test_representative_errors_respect_nondefault_threshold() -> None:
+    """Catch case-review labels silently reverting to the default 0.50 threshold."""
+    index = pd.Index([10, 20])
+    frame = pd.DataFrame({"tenure": [2, 8]}, index=index)
+    target = pd.Series([0, 1], index=index)
+    probability = pd.Series([0.60, 0.60], index=index)
+
+    result = representative_errors(
+        frame,
+        target,
+        probability,
+        threshold=0.75,
+    )
+
+    assert result["actual_class"].tolist() == [1]
+    assert result["predicted_class"].tolist() == [0]
+    assert result["error_type"].tolist() == ["false_negative"]
+
+
 def test_representative_errors_reject_misaligned_probability_index() -> None:
     """Catch positional case review that attributes an error to the wrong source row."""
     frame = pd.DataFrame({"Contract": ["Month", "Year"]}, index=[1, 2])
