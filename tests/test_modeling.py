@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.base import clone
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
@@ -86,8 +89,73 @@ def test_logistic_search_uses_forward_compatible_l1_l2_representation() -> None:
 
     assert "model__penalty" not in parameters
     assert parameters["model__l1_ratio"] == (0.0, 1.0)
-    assert parameters["model__solver"] == ("liblinear", "saga")
+    assert "saga" in parameters["model__solver"]
+    assert set(parameters["model__solver"]) <= {"liblinear", "saga"}
     assert {"model__class_weight", "model__C"} <= set(parameters)
+
+
+def test_legacy_logistic_policy_uses_elasticnet_saga_for_l1_l2() -> None:
+    """Catch l1_ratio being silently ignored by sklearn 1.5-1.7's L2 default."""
+    spec = modeling._make_logistic_search_spec(random_state=42, modern_api=False)
+
+    assert spec.estimator.penalty == "elasticnet"
+    assert spec.estimator.solver == "saga"
+    assert "model__penalty" not in spec.parameter_distributions
+    assert spec.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
+    assert spec.parameter_distributions["model__solver"] == ("saga",)
+    assert spec.n_iter <= 30
+
+
+def test_modern_logistic_policy_omits_obsolete_penalty_argument() -> None:
+    """Catch the legacy compatibility argument leaking into sklearn 1.8+ searches."""
+    spec = modeling._make_logistic_search_spec(random_state=42, modern_api=True)
+
+    assert "model__penalty" not in spec.parameter_distributions
+    assert spec.parameter_distributions["model__l1_ratio"] == (0.0, 1.0)
+    assert spec.parameter_distributions["model__solver"] == ("liblinear", "saga")
+    assert spec.n_iter <= 30
+
+    if modeling._uses_modern_logistic_penalty_api():
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", FutureWarning)
+            estimator = clone(spec.estimator).set_params(
+                C=0.5,
+                l1_ratio=1.0,
+                solver="saga",
+            )
+            estimator.fit([[-2.0], [-1.0], [1.0], [2.0]], [0, 0, 1, 1])
+
+
+def test_legacy_logistic_policy_fits_distinct_valid_l1_and_l2_models() -> None:
+    """Catch a legacy branch where both l1_ratio values still produce only L2 fits."""
+    features = np.array(
+        [
+            [-3.0, 0.0],
+            [-2.0, 1.0],
+            [-1.0, 0.0],
+            [1.0, 0.0],
+            [2.0, 1.0],
+            [3.0, 0.0],
+        ]
+    )
+    target = np.array([0, 0, 0, 1, 1, 1])
+    spec = modeling._make_logistic_search_spec(random_state=42, modern_api=False)
+    fitted = []
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="'penalty' was deprecated",
+            category=FutureWarning,
+        )
+        for l1_ratio in (0.0, 1.0):
+            estimator = clone(spec.estimator).set_params(C=0.5, l1_ratio=l1_ratio)
+            fitted.append(estimator.fit(features, target))
+
+    for estimator in fitted:
+        probability = estimator.predict_proba(features)[:, 1]
+        assert np.logical_and(probability >= 0.0, probability <= 1.0).all()
+    assert not np.allclose(fitted[0].coef_, fitted[1].coef_)
 
 
 def test_select_champion_prefers_simpler_model_within_one_standard_error() -> None:

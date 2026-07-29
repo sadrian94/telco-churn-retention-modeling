@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from inspect import signature
 from math import sqrt
 
 import pandas as pd
@@ -57,6 +58,41 @@ def make_cv(*, n_splits: int = 5, random_state: int = 42) -> StratifiedKFold:
     )
 
 
+def _uses_modern_logistic_penalty_api() -> bool:
+    """Return whether l1_ratio alone controls LogisticRegression regularization."""
+    penalty_parameter = signature(LogisticRegression).parameters.get("penalty")
+    return penalty_parameter is None or penalty_parameter.default == "deprecated"
+
+
+def _make_logistic_search_spec(*, random_state: int, modern_api: bool) -> SearchSpec:
+    """Build an L1/L2 logistic search compatible with the detected sklearn API."""
+    estimator_arguments: dict[str, object] = {
+        "max_iter": 2_000,
+        "random_state": random_state,
+    }
+    if modern_api:
+        solvers = ("liblinear", "saga")
+        n_iter = 24
+    else:
+        estimator_arguments.update(penalty="elasticnet", solver="saga")
+        solvers = ("saga",)
+        n_iter = 16
+
+    return SearchSpec(
+        name="logistic_regression",
+        estimator=LogisticRegression(**estimator_arguments),
+        parameter_distributions={
+            "model__class_weight": (None, "balanced"),
+            "model__C": (0.01, 0.1, 1.0, 10.0),
+            "model__l1_ratio": (0.0, 1.0),
+            "model__solver": solvers,
+        },
+        n_iter=n_iter,
+        scale_numeric=True,
+        complexity_rank=1,
+    )
+
+
 def make_candidate_specs(*, random_state: int = 42) -> dict[str, SearchSpec]:
     """Return the bounded individual candidate searches in increasing complexity."""
     return {
@@ -68,18 +104,9 @@ def make_candidate_specs(*, random_state: int = 42) -> dict[str, SearchSpec]:
             scale_numeric=False,
             complexity_rank=0,
         ),
-        "logistic_regression": SearchSpec(
-            name="logistic_regression",
-            estimator=LogisticRegression(max_iter=2_000, random_state=random_state),
-            parameter_distributions={
-                "model__class_weight": (None, "balanced"),
-                "model__C": (0.01, 0.1, 1.0, 10.0),
-                "model__l1_ratio": (0.0, 1.0),
-                "model__solver": ("liblinear", "saga"),
-            },
-            n_iter=24,
-            scale_numeric=True,
-            complexity_rank=1,
+        "logistic_regression": _make_logistic_search_spec(
+            random_state=random_state,
+            modern_api=_uses_modern_logistic_penalty_api(),
         ),
         "random_forest": SearchSpec(
             name="random_forest",
