@@ -8,17 +8,18 @@ import pytest
 def synthetic_telco_frame() -> pd.DataFrame:
     """Return a small, complete Telco-shaped frame for contract tests."""
     service_profiles = [
-        ("Female", 0, "Yes", "No", "DSL", "Month-to-month", "Yes"),
-        ("Male", 1, "No", "Yes", "Fiber optic", "One year", "No"),
-        ("Female", 0, "Yes", "Yes", "No", "Two year", "No"),
-        ("Male", 1, "No", "No", "DSL", "Month-to-month", "Yes"),
+        ("Female", 0, "Yes", "No", "DSL", "Month-to-month"),
+        ("Male", 1, "No", "Yes", "Fiber optic", "One year"),
+        ("Female", 0, "Yes", "Yes", "No", "Two year"),
+        ("Male", 1, "No", "No", "DSL", "Month-to-month"),
     ]
     rows: list[dict[str, object]] = []
 
     for number in range(20):
-        gender, senior_citizen, partner, dependents, internet, contract, churn = (
+        gender, senior_citizen, partner, dependents, internet, contract = (
             service_profiles[number % len(service_profiles)]
         )
+        churn = "Yes" if (number // len(service_profiles)) % 2 == 0 else "No"
         has_internet = internet != "No"
         rows.append(
             {

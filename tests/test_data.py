@@ -17,6 +17,14 @@ def _file_sha256(path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def test_synthetic_fixture_has_both_targets_in_each_split_relevant_group(
+    synthetic_telco_frame,
+) -> None:
+    for column in ("Contract", "InternetService"):
+        target_labels = synthetic_telco_frame.groupby(column)["Churn"].agg(set)
+        assert target_labels.eq({"Yes", "No"}).all()
+
+
 def test_load_parses_blank_total_charges_as_missing(tmp_path, synthetic_telco_frame) -> None:
     path = tmp_path / "telco.csv"
     synthetic_telco_frame.to_csv(path, index=False)
