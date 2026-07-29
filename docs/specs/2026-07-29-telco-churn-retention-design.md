@@ -248,7 +248,7 @@ The voting classifier is a candidate, not a predetermined winner.
 
 ### Primary selection metric
 
-Cross-validation PR-AUC.
+Cross-validation average precision (AP).
 
 ### Secondary metrics
 
@@ -263,7 +263,9 @@ Cross-validation PR-AUC.
 
 ### Simplicity rule
 
-If candidates fall within one standard error of the best mean PR-AUC, prefer the simpler, more stable, and easier-to-explain model. The README must explain any case where the numerically highest score is not selected.
+If candidates fall within one standard error of the best mean AP, prefer the simpler, more stable,
+and easier-to-explain model. The README must explain any case where the numerically highest score
+is not selected.
 
 ## 10. Probability Calibration
 

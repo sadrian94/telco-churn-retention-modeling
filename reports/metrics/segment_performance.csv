@@ -1,4 +1,4 @@
-group,group_value,n,churn_count,churn_rate,mean_predicted_risk,pr_auc,precision,recall,f1,brier,false_positives,false_negatives
+group,group_value,n,churn_count,churn_rate,mean_predicted_risk,average_precision,precision,recall,f1,brier,false_positives,false_negatives
 Contract,Two year,336,9,0.026785714285714284,0.04507184696747252,0.07345073344117976,0.0,0.0,0.0,0.026633940503303005,0,9
 Contract,Month-to-month,773,329,0.425614489003881,0.4223646242662087,0.6875436380899759,0.6726618705035972,0.5683890577507599,0.6161449752883031,0.1976301667151197,91,142
 Contract,One year,300,36,0.12,0.11799143700521289,0.26190590514741063,0.0,0.0,0.0,0.09905588994806201,0,36

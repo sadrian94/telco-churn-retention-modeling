@@ -171,7 +171,7 @@ def write_figures(
     _save_figure(fig, destination / "development_churn_distribution.png")
 
     comparison = result.locked.model_comparison.sort_values(
-        ["mean_test_pr_auc", "model"],
+        ["mean_test_average_precision", "model"],
         ascending=[True, True],
         kind="mergesort",
     )
@@ -181,13 +181,16 @@ def write_figures(
     ]
     ax.barh(
         comparison["model"],
-        comparison["mean_test_pr_auc"],
-        xerr=comparison["std_test_pr_auc"],
+        comparison["mean_test_average_precision"],
+        xerr=comparison["std_test_average_precision"],
         color=colors,
         alpha=0.9,
         capsize=3,
     )
-    ax.set(title="Cross-validation PR-AUC by candidate", xlabel="Mean development PR-AUC")
+    ax.set(
+        title="Cross-validation average precision by candidate",
+        xlabel="Mean development average precision (AP)",
+    )
     ax.spines[["top", "right"]].set_visible(False)
     _note(
         fig,
@@ -278,7 +281,7 @@ def write_figures(
     ax.axvline(0.0, color="#666666", linewidth=1)
     ax.set(
         title="Holdout permutation importance",
-        xlabel="Mean decrease in PR-AUC after permutation",
+        xlabel="Mean decrease in average precision (AP) after permutation",
     )
     ax.spines[["top", "right"]].set_visible(False)
     _note(fig, "Model-agnostic association, not causal evidence; 10 seeded permutations.")

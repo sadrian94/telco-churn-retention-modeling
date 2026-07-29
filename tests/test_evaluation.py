@@ -73,7 +73,8 @@ def test_classification_metrics_use_fixed_binary_probability_definitions() -> No
 
     assert metrics["n"] == 4
     assert metrics["positive_count"] == 2
-    assert metrics["pr_auc"] == pytest.approx(0.8333333333333333)
+    assert metrics["average_precision"] == pytest.approx(0.8333333333333333)
+    assert "pr_auc" not in metrics
     assert metrics["roc_auc"] == pytest.approx(0.75)
     assert metrics["precision"] == pytest.approx(1.0)
     assert metrics["recall"] == pytest.approx(0.5)
@@ -117,7 +118,7 @@ def test_classification_metrics_return_unavailable_values_for_empty_slice() -> N
     assert metrics == {
         "n": 0,
         "positive_count": 0,
-        "pr_auc": None,
+        "average_precision": None,
         "roc_auc": None,
         "precision": None,
         "recall": None,
@@ -138,7 +139,7 @@ def test_classification_metrics_mark_single_class_auc_as_unavailable() -> None:
 
     metrics = classification_metrics(target, probability)
 
-    assert metrics["pr_auc"] is None
+    assert metrics["average_precision"] is None
     assert metrics["roc_auc"] is None
     assert metrics["precision"] == pytest.approx(0.0)
     assert metrics["recall"] == pytest.approx(0.0)
@@ -266,7 +267,7 @@ def test_segment_performance_reports_fixed_operational_and_responsibility_slices
         "churn_count",
         "churn_rate",
         "mean_predicted_risk",
-        "pr_auc",
+        "average_precision",
         "precision",
         "recall",
         "f1",
@@ -277,7 +278,7 @@ def test_segment_performance_reports_fixed_operational_and_responsibility_slices
     tenure_rows = result.loc[result["group"] == "tenure_band"]
     assert tenure_rows["group_value"].tolist() == ["0-12", "13-24", "25-48", "49-72"]
     assert tenure_rows["n"].tolist() == [2, 2, 2, 2]
-    assert tenure_rows["pr_auc"].isna().tolist() == [True, True, False, False]
+    assert tenure_rows["average_precision"].isna().tolist() == [True, True, False, False]
     contract_month = result.loc[
         (result["group"] == "Contract") & (result["group_value"] == "Month")
     ].iloc[0]
@@ -326,7 +327,7 @@ def test_segment_performance_materializes_an_empty_fixed_tenure_band() -> None:
         [
             "churn_rate",
             "mean_predicted_risk",
-            "pr_auc",
+            "average_precision",
             "precision",
             "recall",
             "f1",

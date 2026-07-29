@@ -71,8 +71,8 @@ def _install_lightweight_development_dependencies(
             [
                 {
                     "model": "dummy",
-                    "mean_test_pr_auc": 0.30,
-                    "std_test_pr_auc": 0.01,
+                    "mean_test_average_precision": 0.30,
+                    "std_test_average_precision": 0.01,
                     "mean_test_roc_auc": 0.50,
                     "std_test_roc_auc": 0.00,
                     "mean_test_precision": 0.00,
@@ -88,8 +88,8 @@ def _install_lightweight_development_dependencies(
                 },
                 {
                     "model": "logistic_regression",
-                    "mean_test_pr_auc": 0.80,
-                    "std_test_pr_auc": 0.01,
+                    "mean_test_average_precision": 0.80,
+                    "std_test_average_precision": 0.01,
                     "mean_test_roc_auc": 0.80,
                     "std_test_roc_auc": 0.01,
                     "mean_test_precision": 0.75,

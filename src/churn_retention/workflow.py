@@ -127,7 +127,7 @@ def develop_model(
     )
     model_comparison["is_champion"] = model_comparison["model"].eq(champion_name)
     model_comparison["selection_basis"] = (
-        "development PR-AUC one-standard-error rule; benchmark non-decisive"
+        "development average precision (AP) one-standard-error rule; benchmark non-decisive"
     )
 
     calibration = assess_calibration_oof(

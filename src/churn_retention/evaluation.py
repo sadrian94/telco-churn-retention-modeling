@@ -34,7 +34,7 @@ _SEGMENT_COLUMNS = (
     "churn_count",
     "churn_rate",
     "mean_predicted_risk",
-    "pr_auc",
+    "average_precision",
     "precision",
     "recall",
     "f1",
@@ -136,7 +136,7 @@ def classification_metrics(
         return {
             "n": 0,
             "positive_count": 0,
-            "pr_auc": None,
+            "average_precision": None,
             "roc_auc": None,
             "precision": None,
             "recall": None,
@@ -160,7 +160,7 @@ def classification_metrics(
     return {
         "n": int(len(y_true)),
         "positive_count": int(y_true.sum()),
-        "pr_auc": float(average_precision_score(y_true, probability))
+        "average_precision": float(average_precision_score(y_true, probability))
         if has_both_classes
         else None,
         "roc_auc": float(roc_auc_score(y_true, probability)) if has_both_classes else None,
@@ -398,7 +398,7 @@ def segment_performance(
                     "churn_count": metrics["positive_count"],
                     "churn_rate": float(group_target.mean()),
                     "mean_predicted_risk": float(group_probability.mean()),
-                    "pr_auc": metrics["pr_auc"],
+                    "average_precision": metrics["average_precision"],
                     "precision": metrics["precision"],
                     "recall": metrics["recall"],
                     "f1": metrics["f1"],

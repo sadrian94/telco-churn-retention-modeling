@@ -1,4 +1,5 @@
 {
+  "average_precision": 0.6530871863546546,
   "brier": 0.13586507442463874,
   "calibration_method": "uncalibrated",
   "champion_name": "random_forest",
@@ -8,7 +9,6 @@
   "log_loss": 0.4178098837003753,
   "n": 1409,
   "positive_count": 374,
-  "pr_auc": 0.6530871863546546,
   "precision": 0.6726618705035972,
   "precision_recall_curve": {
     "precision": [

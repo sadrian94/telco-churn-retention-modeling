@@ -192,19 +192,19 @@ def test_legacy_logistic_policy_fits_distinct_valid_l1_and_l2_models() -> None:
 
 
 def test_select_champion_prefers_simpler_model_within_one_standard_error() -> None:
-    """Catch selection based solely on the numerically highest mean PR-AUC."""
+    """Catch selection based solely on the numerically highest mean AP."""
     summary = pd.DataFrame(
         [
             {
                 "model": "logistic_regression",
-                "mean_test_pr_auc": 0.620,
-                "std_test_pr_auc": 0.010,
+                "mean_test_average_precision": 0.620,
+                "std_test_average_precision": 0.010,
                 "complexity_rank": 1,
             },
             {
                 "model": "xgboost",
-                "mean_test_pr_auc": 0.625,
-                "std_test_pr_auc": 0.015,
+                "mean_test_average_precision": 0.625,
+                "std_test_average_precision": 0.015,
                 "complexity_rank": 3,
             },
         ]
@@ -216,19 +216,19 @@ def test_select_champion_prefers_simpler_model_within_one_standard_error() -> No
 
 
 def test_select_champion_keeps_best_when_simpler_model_is_outside_standard_error() -> None:
-    """Catch overuse of simplicity when the simpler model is materially worse on PR-AUC."""
+    """Catch overuse of simplicity when the simpler model is materially worse on AP."""
     summary = pd.DataFrame(
         [
             {
                 "model": "logistic_regression",
-                "mean_test_pr_auc": 0.610,
-                "std_test_pr_auc": 0.010,
+                "mean_test_average_precision": 0.610,
+                "std_test_average_precision": 0.010,
                 "complexity_rank": 1,
             },
             {
                 "model": "xgboost",
-                "mean_test_pr_auc": 0.625,
-                "std_test_pr_auc": 0.015,
+                "mean_test_average_precision": 0.625,
+                "std_test_average_precision": 0.015,
                 "complexity_rank": 3,
             },
         ]
@@ -245,20 +245,20 @@ def test_select_champion_breaks_remaining_ties_by_mean_then_model_name() -> None
         [
             {
                 "model": "model_b",
-                "mean_test_pr_auc": 0.620,
-                "std_test_pr_auc": 0.020,
+                "mean_test_average_precision": 0.620,
+                "std_test_average_precision": 0.020,
                 "complexity_rank": 1,
             },
             {
                 "model": "model_c",
-                "mean_test_pr_auc": 0.622,
-                "std_test_pr_auc": 0.020,
+                "mean_test_average_precision": 0.622,
+                "std_test_average_precision": 0.020,
                 "complexity_rank": 1,
             },
             {
                 "model": "model_a",
-                "mean_test_pr_auc": 0.622,
-                "std_test_pr_auc": 0.020,
+                "mean_test_average_precision": 0.622,
+                "std_test_average_precision": 0.020,
                 "complexity_rank": 1,
             },
         ]
@@ -285,7 +285,7 @@ def test_build_soft_voting_candidate_uses_tuned_probabilistic_nonbaseline_models
     ]
 
 
-def test_search_candidates_reuses_folds_refits_pr_auc_and_populates_summary(
+def test_search_candidates_reuses_folds_refits_average_precision_and_populates_summary(
     synthetic_telco_frame: pd.DataFrame,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -335,10 +335,10 @@ def test_search_candidates_reuses_folds_refits_pr_auc_and_populates_summary(
     assert set(outcome.searches) == set(tiny_specs)
     assert set(outcome.best_estimators) == set(tiny_specs)
     assert outcome.searches["dummy"].cv is outcome.searches["logistic_regression"].cv
-    assert outcome.searches["dummy"].refit == "pr_auc"
-    assert outcome.searches["logistic_regression"].refit == "pr_auc"
+    assert outcome.searches["dummy"].refit == "average_precision"
+    assert outcome.searches["logistic_regression"].refit == "average_precision"
     assert set(outcome.searches["dummy"].scoring) == {
-        "pr_auc",
+        "average_precision",
         "roc_auc",
         "precision",
         "recall",
@@ -348,8 +348,8 @@ def test_search_candidates_reuses_folds_refits_pr_auc_and_populates_summary(
 
     required_columns = {
         "model",
-        "mean_test_pr_auc",
-        "std_test_pr_auc",
+        "mean_test_average_precision",
+        "std_test_average_precision",
         "mean_test_roc_auc",
         "std_test_roc_auc",
         "mean_test_precision",
@@ -436,7 +436,7 @@ def test_search_candidates_evaluates_soft_voting_after_individual_tuning(
     }
     assert isinstance(outcome.best_estimators["soft_voting"], VotingClassifier)
     assert outcome.searches["soft_voting"].cv is outcome.searches["logistic_regression"].cv
-    assert outcome.searches["soft_voting"].refit == "pr_auc"
+    assert outcome.searches["soft_voting"].refit == "average_precision"
     soft_row = outcome.summary.loc[outcome.summary["model"] == "soft_voting"].iloc[0]
     assert soft_row["complexity_rank"] == 4
     assert soft_row["search_iterations"] == 1

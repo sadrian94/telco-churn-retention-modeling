@@ -21,7 +21,7 @@
 - Do not tune after holdout evaluation.
 - Use no SMOTE and no automatic IQR capping.
 - Keep candidate search bounded to at most 30 sampled configurations per individual model.
-- Select on cross-validation PR-AUC and apply the approved one-standard-error simplicity rule.
+- Select on cross-validation average precision (AP) and apply the approved one-standard-error simplicity rule.
 - Compare uncalibrated and sigmoid-calibrated out-of-fold probabilities by Brier score. A tie at reported precision keeps the uncalibrated model.
 - Treat the 20% outreach policy as a hypothetical illustration, not a business recommendation.
 - Use synthetic fixtures for automated tests. Full data, tuning, notebook execution, and figure QA are release checks rather than CI jobs.
@@ -493,7 +493,7 @@ No other structural expansion is authorized without updating the design or recor
   - fixed XGBoost 'scale_pos_weight' candidates exactly '(1.0, 2.0, 3.0)';
   - every search having 'n_iter <= 30';
   - identical fold indices reused for candidates;
-  - PR-AUC as the refit score;
+  - average precision (AP) as the refit score;
   - the one-standard-error simplicity rule.
 
 - [ ] Test the simplicity rule without fitting expensive models:
@@ -506,14 +506,14 @@ No other structural expansion is authorized without updating the design or recor
             [
                 {
                     "model": "logistic_regression",
-                    "mean_test_pr_auc": 0.620,
-                    "std_test_pr_auc": 0.010,
+                    "mean_test_average_precision": 0.620,
+                    "std_test_average_precision": 0.010,
                     "complexity_rank": 1,
                 },
                 {
                     "model": "xgboost",
-                    "mean_test_pr_auc": 0.625,
-                    "std_test_pr_auc": 0.015,
+                    "mean_test_average_precision": 0.625,
+                    "std_test_average_precision": 0.015,
                     "complexity_rank": 3,
                 },
             ]
@@ -589,7 +589,7 @@ No other structural expansion is authorized without updating the design or recor
 
 - [ ] Use a multi-metric scoring dictionary with:
 
-  - 'pr_auc': 'average_precision';
+  - 'average_precision': 'average_precision';
   - 'roc_auc': 'roc_auc';
   - precision, recall, and F1 scorers with positive label 1 and zero-division safety.
 
@@ -597,7 +597,9 @@ No other structural expansion is authorized without updating the design or recor
 
 - [ ] Record mean and standard deviation for every search score, mean fit time, and mean score time. Add explicit 'complexity_rank' and 'search_iterations' columns. Task 5 will append common OOF Brier, log loss, and measured inference time before the model-comparison artifact is final.
 
-- [ ] Compute the best-model standard error as 'best_std / sqrt(n_splits)'. Eligible alternatives have mean PR-AUC at least 'best_mean - best_standard_error'. Choose the lowest complexity rank among eligible candidates; break remaining ties by higher mean PR-AUC and then stable model name.
+- [ ] Compute the best-model standard error as 'best_std / sqrt(n_splits)'. Eligible alternatives
+  have mean AP at least 'best_mean - best_standard_error'. Choose the lowest complexity rank among
+  eligible candidates; break remaining ties by higher mean AP and then stable model name.
 
 ### Step 3: Add a fast integration test
 
@@ -637,7 +639,7 @@ No other structural expansion is authorized without updating the design or recor
 
 - [ ] Add unit tests with small fixed arrays for:
 
-  - PR-AUC, ROC-AUC, precision, recall, F1, Brier, and log loss;
+  - average precision (AP), ROC-AUC, precision, recall, F1, Brier, and log loss;
   - positive-class convention '1';
   - threshold comparison at 0.50;
   - index/probability alignment;
@@ -747,13 +749,14 @@ No other structural expansion is authorized without updating the design or recor
 
 - [ ] Preserve the original pandas index in every probability series and reject misaligned indices before computing any metric.
 
-- [ ] Time a fixed-size 'predict_proba' call for each fitted candidate after common OOF comparison and report milliseconds per 1,000 rows. Measure it outside cross-validation, label it as a local benchmark, and never use it to override the approved PR-AUC plus simplicity selection rule.
+- [ ] Time a fixed-size 'predict_proba' call for each fitted candidate after common OOF comparison and report milliseconds per 1,000 rows. Measure it outside cross-validation, label it as a local benchmark, and never use it to override the approved average precision (AP) plus simplicity selection rule.
 
 - [ ] Segment fields:
 
   - operational: 'Contract', derived tenure band, 'InternetService';
   - responsibility diagnostics: 'gender', 'SeniorCitizen';
-  - output group, group value, n, churn count/rate, mean predicted risk, PR-AUC when defined, precision, recall, F1, Brier, false positives, and false negatives.
+  - output group, group value, n, churn count/rate, mean predicted risk, AP when defined, precision,
+    recall, F1, Brier, false positives, and false negatives.
 
 - [ ] Tenure bands must be fixed before holdout evaluation: '0-12', '13-24', '25-48', '49-72'. Do not derive bins from target behavior.
 
@@ -1083,7 +1086,7 @@ No other structural expansion is authorized without updating the design or recor
 - [ ] Recompute, in a separate verification process, at least:
 
   - holdout row count and churn count;
-  - PR-AUC, ROC-AUC, Brier, log loss, precision, recall, F1;
+  - average precision (AP), ROC-AUC, Brier, log loss, precision, recall, F1;
   - top-10%, top-20%, top-30%, and threshold-0.50 contact counts;
   - top-20% precision, churn capture, lift, false positives, and missed churners;
   - one row from each value-sensitivity input dimension;
@@ -1121,7 +1124,7 @@ No other structural expansion is authorized without updating the design or recor
 
 - [ ] Explain:
 
-  - why PR-AUC is primary;
+  - why average precision (AP) is primary;
   - why SMOTE and IQR capping were not used;
   - why the selected champion may differ from the numerical top score;
   - how calibration was selected;

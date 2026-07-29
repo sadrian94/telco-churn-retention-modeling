@@ -18,9 +18,9 @@ from xgboost import XGBClassifier
 
 from churn_retention.preprocessing import FeatureSchema, build_model_pipeline
 
-_SCORE_NAMES = ("pr_auc", "roc_auc", "precision", "recall", "f1")
+_SCORE_NAMES = ("average_precision", "roc_auc", "precision", "recall", "f1")
 _SCORING = {
-    "pr_auc": "average_precision",
+    "average_precision": "average_precision",
     "roc_auc": "roc_auc",
     "precision": make_scorer(precision_score, pos_label=1, zero_division=0),
     "recall": make_scorer(recall_score, pos_label=1, zero_division=0),
@@ -203,7 +203,7 @@ def search_candidates(
             param_distributions=spec.parameter_distributions,
             n_iter=spec.n_iter,
             scoring=_SCORING,
-            refit="pr_auc",
+            refit="average_precision",
             cv=common_splits,
             random_state=random_state,
             n_jobs=-1,
@@ -229,7 +229,7 @@ def search_candidates(
             param_distributions={},
             n_iter=1,
             scoring=_SCORING,
-            refit="pr_auc",
+            refit="average_precision",
             cv=common_splits,
             random_state=random_state,
             n_jobs=-1,
@@ -285,16 +285,16 @@ def select_champion(summary: pd.DataFrame, *, n_splits: int) -> str:
         raise ValueError("summary must contain at least one candidate.")
 
     best_row = summary.sort_values(
-        ["mean_test_pr_auc", "model"],
+        ["mean_test_average_precision", "model"],
         ascending=[False, True],
         kind="mergesort",
     ).iloc[0]
-    minimum_eligible_mean = float(best_row["mean_test_pr_auc"]) - (
-        float(best_row["std_test_pr_auc"]) / sqrt(n_splits)
+    minimum_eligible_mean = float(best_row["mean_test_average_precision"]) - (
+        float(best_row["std_test_average_precision"]) / sqrt(n_splits)
     )
-    eligible = summary.loc[summary["mean_test_pr_auc"] >= minimum_eligible_mean]
+    eligible = summary.loc[summary["mean_test_average_precision"] >= minimum_eligible_mean]
     selected = eligible.sort_values(
-        ["complexity_rank", "mean_test_pr_auc", "model"],
+        ["complexity_rank", "mean_test_average_precision", "model"],
         ascending=[True, False, True],
         kind="mergesort",
     ).iloc[0]

@@ -9,12 +9,12 @@ errors it would accept at each capacity.
 - **Data:** 7,043 rows and 21 source columns from the IBM Telco Customer Churn sample distributed
   through Kaggle. The source CSV is validated locally and intentionally not redistributed.
 - **Model choice:** a random forest was selected by the development-set one-standard-error rule.
-  Its five-fold mean PR-AUC was **0.663 ± 0.020**; soft voting scored **0.671 ± 0.019** (mean ± fold
-  standard deviation), but the random forest was the less-complex candidate inside the statistically
-  competitive band.
-- **Sealed holdout:** on 1,409 customers with 374 churners, the locked model produced **0.653
-  PR-AUC**, **0.844 ROC-AUC**, and **0.136 Brier score**. At the locked 0.50 threshold, precision
-  was **67.3%** and recall was **50.0%**.
+  Its five-fold average precision (AP) was **0.663 ± 0.020**; soft voting scored
+  **0.671 ± 0.019** (mean ± fold standard deviation), but the random forest was the less-complex
+  candidate inside the statistically competitive band.
+- **Sealed holdout:** on 1,409 customers with 374 churners, the locked model produced **0.653 AP**,
+  **0.844 ROC-AUC**, and **0.136 Brier score**. At the locked 0.50 threshold, precision was
+  **67.3%** and recall was **50.0%**.
 - **Capacity illustration:** contacting the top 20% by predicted risk meant 282 contacts and reached
   189 of 374 churners: **50.5% churn capture**, **67.0% precision**, and **2.52× lift** over random
   selection. This is a retrospective, hypothetical middle-capacity scenario—not a policy
@@ -131,9 +131,10 @@ combinations. **No automatic IQR capping** is used because high recurring charge
 can be legitimate business observations.
 
 Five candidates share the same validation basis: dummy, logistic regression, random forest,
-XGBoost, and soft voting. Individual searches are bounded at 30 configurations. PR-AUC is primary;
-the one-standard-error rule favors the least-complex statistically competitive candidate rather
-than automatically choosing the largest mean score.
+XGBoost, and soft voting. Individual searches are bounded at 30 configurations. Average precision
+(AP) is the primary score; it is scikit-learn's step-weighted summary of the precision–recall curve,
+not trapezoidal area under that curve. The one-standard-error rule favors the least-complex
+statistically competitive candidate rather than automatically choosing the largest mean score.
 
 ![Development cross-validation model comparison](reports/figures/cv_model_comparison.png)
 
@@ -147,17 +148,17 @@ lower score selected the uncalibrated output before holdout access. The final ho
 ![Development-only calibration comparison](reports/figures/calibration_curve.png)
 
 Final evaluation reports aggregate ranking, probability, classification, capacity, and segment
-diagnostics. Permutation importance measures association with holdout PR-AUC under feature
-shuffling; correlated features may share or mask importance. Segment tables report their own sample
-sizes and error counts. Neither analysis establishes causes or identifies an effective intervention.
+diagnostics. Permutation importance measures association with holdout AP under feature shuffling;
+correlated features may share or mask importance. Segment tables report their own sample sizes and
+error counts. Neither analysis establishes causes or identifies an effective intervention.
 
 ### Data contract and public boundary
 
 The loader checks the expected SHA-256, 7,043 × 21 shape, required columns, target labels, numeric
 parsing, and unique identifier before analysis. The acquisition page does not provide a clear
-redistribution license, so raw and derived customer-level files remain untracked. The machine-readable
-report artifacts contain only aggregate metrics, and the repository does not publish trained model
-binaries or persistent row-level exports.
+redistribution license, so the raw CSV and standalone customer-level exports remain untracked. The
+executed notebook and machine-readable reports persist only aggregate error-pattern summaries and
+metrics. The repository does not publish trained model binaries or row-level exports.
 
 See [data acquisition and handling](data/README.md) for the source link, checksum, expected filename,
 and placement instructions.
