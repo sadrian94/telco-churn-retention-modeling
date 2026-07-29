@@ -4,14 +4,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
 _EXCLUDED_COLUMNS = frozenset({"customerID", "Churn"})
+
+
+def _replace_infinite_with_missing(values: pd.DataFrame) -> pd.DataFrame:
+    """Convert numeric infinities to missing values without changing column labels."""
+    return values.replace([np.inf, -np.inf], np.nan)
 
 
 @dataclass(frozen=True)
@@ -59,6 +65,14 @@ def build_preprocessor(
 
     if schema.numeric:
         numeric_steps: list[tuple[str, BaseEstimator]] = [
+            (
+                "infinity_to_missing",
+                FunctionTransformer(
+                    _replace_infinite_with_missing,
+                    validate=False,
+                    feature_names_out="one-to-one",
+                ),
+            ),
             ("imputer", SimpleImputer(strategy="median", keep_empty_features=True))
         ]
         if scale_numeric:

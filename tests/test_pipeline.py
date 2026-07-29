@@ -71,6 +71,31 @@ def test_preprocessor_removes_missing_values_and_keeps_finite_stable_columns() -
     assert transformed_training.shape[1] == len(transformer.get_feature_names_out())
 
 
+def test_preprocessor_treats_positive_and_negative_infinity_as_missing() -> None:
+    """Catch numeric infinities reaching the imputer or transformed output."""
+    training = pd.DataFrame(
+        {
+            "tenure": [1.0, np.inf, 3.0],
+            "Contract": ["Month-to-month", "One year", "Month-to-month"],
+        }
+    )
+    holdout = pd.DataFrame(
+        {
+            "tenure": [-np.inf, 4.0],
+            "Contract": ["Month-to-month", "One year"],
+        }
+    )
+    transformer = build_preprocessor(infer_feature_schema(training), scale_numeric=False)
+
+    transformed_training = transformer.fit_transform(training)
+    transformed_holdout = transformer.transform(holdout)
+    tenure_index = list(transformer.get_feature_names_out()).index("numeric__tenure")
+
+    assert np.isfinite(transformed_training).all()
+    assert np.isfinite(transformed_holdout).all()
+    assert transformed_holdout[0, tenure_index] == pytest.approx(2.0)
+
+
 def test_preprocessor_ignores_unseen_categories_without_changing_feature_count() -> None:
     """Catch category encoders that reject holdout-only categories or alter output shape."""
     training = pd.DataFrame(
